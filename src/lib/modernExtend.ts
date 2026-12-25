@@ -929,6 +929,37 @@ export function customTimeResponse(start: "1970_UTC" | "2000_LOCAL"): ModernExte
     return {onEvent, isModernExtend: true};
 }
 
+/**
+ * Some remotes (e.g. Lutron Aurora) read `onOff` from the coordinator when a button is pressed,
+ * and only reliably send their command when this read is answered with a state.
+ */
+export function onOffReadResponse(): ModernExtend {
+    const option = e
+        .enum("onoff_read_response", ea.SET, ["off", "on"])
+        .withDescription("State to answer with when the device reads the on/off state on a button press (default: off).");
+
+    const onEvent: OnEvent.Handler[] = [
+        (event) => {
+            if (event.type === "start" || event.type === "deviceOptionsChanged") {
+                const {device, options} = event.data;
+                const onOff = options.onoff_read_response === "on" ? 1 : 0;
+                device.customReadResponse = (frame, endpoint) => {
+                    if (frame.isCluster("genOnOff")) {
+                        endpoint.readResponse("genOnOff", frame.header.transactionSequenceNumber, {onOff}).catch((e) => {
+                            logger.warning(`Custom onOff response failed for '${device.ieeeAddr}': ${e}`, NS);
+                        });
+                        return true;
+                    }
+
+                    return false;
+                };
+            }
+        },
+    ];
+
+    return {options: [option], onEvent, isModernExtend: true};
+}
+
 // #endregion
 
 // #region Measurement and Sensing
@@ -1272,6 +1303,7 @@ export function co2(args: Partial<NumericArgs<"msCO2">> = {}) {
         description: "Measured value",
         unit: "ppm",
         scale: 0.000001,
+        precision: 0,
         access: "STATE_GET",
         ...args,
     });
@@ -1391,10 +1423,9 @@ export function light(args: LightArgs = {}): ModernExtend {
         }
     }
 
-    if (levelConfig && brightness) {
-        lightExpose.forEach((e) => {
-            levelConfig.features ? e.withLevelConfig(levelConfig.features) : e.withLevelConfig();
-        });
+    if (brightness && (levelConfig || colorTemp)) {
+        const features: LevelConfigFeatures = levelConfig ? levelConfig.features && [...levelConfig.features, "dim_to_warm"] : ["dim_to_warm"];
+        for (const e of lightExpose) e.withLevelConfig(features);
     }
 
     const exposes: Expose[] = lightExpose;
@@ -1779,18 +1810,7 @@ export function commandsWindowCovering(args: CommandsWindowCoveringArgs = {}): M
 // #region Security and Safety
 
 export type IasZoneType =
-    | "occupancy"
-    | "contact"
-    | "smoke"
-    | "water_leak"
-    | "rain"
-    | "pressure"
-    | "carbon_monoxide"
-    | "sos"
-    | "vibration"
-    | "alarm"
-    | "gas"
-    | "generic";
+    "occupancy" | "contact" | "smoke" | "water_leak" | "rain" | "pressure" | "carbon_monoxide" | "sos" | "vibration" | "alarm" | "gas" | "generic";
 export type IasZoneAttribute =
     | "alarm_1"
     | "alarm_2"
@@ -2525,8 +2545,14 @@ function genericMeter(args: MeterArgs = {}) {
         }
         if (args.voltage !== false) {
             exposes.push(
-                e.voltage_phase_b().withAccess(ea.STATE_GET).withHomeAssistant(diagnosticHomeAssistant),
-                e.voltage_phase_c().withAccess(ea.STATE_GET).withHomeAssistant(diagnosticHomeAssistant),
+                e
+                    .voltage_phase_b()
+                    .withAccess(ea.STATE_GET)
+                    .withHomeAssistant({...diagnosticHomeAssistant, name: "Voltage phase B"}),
+                e
+                    .voltage_phase_c()
+                    .withAccess(ea.STATE_GET)
+                    .withHomeAssistant({...diagnosticHomeAssistant, name: "Voltage phase C"}),
             );
             toZigbee.push(tz.acvoltage_phase_b, tz.acvoltage_phase_c);
         }

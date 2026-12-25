@@ -210,6 +210,7 @@ import {definitions as livingwise} from "./livingwise";
 import {definitions as livolo} from "./livolo";
 import {definitions as lixee} from "./lixee";
 import {definitions as lonsonho} from "./lonsonho";
+import {definitions as loocam} from "./loocam";
 import {definitions as ls} from "./ls";
 import {definitions as lubeez} from "./lubeez";
 import {definitions as lumi} from "./lumi";
@@ -238,6 +239,7 @@ import {definitions as msh} from "./msh";
 import {definitions as mullerLicht} from "./muller_licht";
 import {definitions as multir} from "./multir";
 import {definitions as multiterm} from "./multiterm";
+import {definitions as nabuCasa} from "./nabu_casa";
 import {definitions as namron} from "./namron";
 import {definitions as nanoleaf} from "./nanoleaf";
 import {definitions as nedis} from "./nedis";
@@ -624,6 +626,7 @@ const definitions: DefinitionWithExtend[] = [
     ...livolo,
     ...lixee,
     ...lonsonho,
+    ...loocam,
     ...ls,
     ...lubeez,
     ...lupus,
@@ -650,6 +653,7 @@ const definitions: DefinitionWithExtend[] = [
     ...mullerLicht,
     ...multir,
     ...multiterm,
+    ...nabuCasa,
     ...namron,
     ...nanoleaf,
     ...neo,

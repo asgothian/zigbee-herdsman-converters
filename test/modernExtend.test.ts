@@ -5,7 +5,7 @@ import {findByDevice} from "../src/index";
 import {repInterval} from "../src/lib/constants";
 import type {Numeric} from "../src/lib/exposes";
 import {fromZigbee as lumiFz} from "../src/lib/lumi";
-import {binary, electricityMeter, light, numeric, setupAttributes} from "../src/lib/modernExtend";
+import {binary, co2, electricityMeter, light, numeric, setupAttributes} from "../src/lib/modernExtend";
 import * as philips from "../src/lib/philips";
 import {assertDefinition, mockDevice, reportingItem} from "./utils";
 
@@ -50,6 +50,14 @@ describe("ModernExtend", () => {
         await extend.toZigbee[0].convertSet(endpoint, "occupied_heating_setpoint", 19.9, {device} as never);
 
         expect(endpoint.write).toHaveBeenCalledWith("hvacThermostat", {occupiedHeatingSetpoint: 1990}, undefined);
+    });
+
+    test("co2 reports whole ppm for a single precision measuredValue", () => {
+        const converter = co2().fromZigbee[0];
+        for (const ppm of [301, 415, 1000, 2500]) {
+            const payload = converter.convert({} as never, {data: {measuredValue: Math.fround(ppm / 1000000)}} as never, () => {}, {}, {} as never);
+            expect(payload).toStrictEqual({co2: ppm});
+        }
     });
 
     test("binary preserves explicit per-endpoint optional values", () => {
@@ -137,7 +145,7 @@ describe("ModernExtend", () => {
                 "flash",
                 "power_on_behavior",
             ],
-            exposes: ["effect", "light(state,brightness,color_temp,color_temp_startup)", "power_on_behavior"],
+            exposes: ["effect", "light(state,brightness,color_temp,color_temp_startup,level_config)", "power_on_behavior"],
             bind: {},
             read: {
                 1: [
@@ -184,7 +192,7 @@ describe("ModernExtend", () => {
                 "alert",
                 "flash",
             ],
-            exposes: ["effect", "light(state,brightness,color_temp,color_xy,color_hs)"],
+            exposes: ["effect", "light(state,brightness,color_temp,color_xy,color_hs,level_config)"],
             bind: {},
             read: {
                 1: [
@@ -233,7 +241,7 @@ describe("ModernExtend", () => {
                 "flash",
                 "power_on_behavior",
             ],
-            exposes: ["effect", "light(state,brightness,color_temp,color_temp_startup,color_xy)", "power_on_behavior"],
+            exposes: ["effect", "light(state,brightness,color_temp,color_temp_startup,color_xy,level_config)", "power_on_behavior"],
             bind: {},
             read: {
                 1: [
@@ -361,7 +369,7 @@ describe("ModernExtend", () => {
                 "gradient_scene",
                 "gradient_style",
                 "identify",
-                "light(state,brightness,color_temp,color_temp_startup,color_xy,color_hs)",
+                "light(state,brightness,color_temp,color_temp_startup,color_xy,color_hs,level_config)",
 
                 "power_on_behavior",
             ],
@@ -517,7 +525,17 @@ describe("ModernExtend", () => {
                 expect.objectContaining({cluster: "manuSpecificLumi"}),
             ],
             toZigbee: ["air_quality", "voc", "temperature", "humidity", "display_unit"],
-            exposes: ["air_quality", "battery", "device_temperature", "display_unit", "humidity", "temperature", "voc", "voltage"],
+            exposes: [
+                "air_quality",
+                "battery",
+                "device_temperature",
+                "display_unit",
+                "humidity",
+                "power_outage_count",
+                "temperature",
+                "voc",
+                "voltage",
+            ],
             bind: {
                 1: ["genPowerCfg", "genAnalogInput", "msTemperatureMeasurement", "msRelativeHumidity"],
             },
